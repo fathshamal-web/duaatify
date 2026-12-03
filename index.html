@@ -1185,6 +1185,12 @@ function spRenderQueue(q){const t=spCur();if(!t){q.innerHTML='';return}const nx=
  q.innerHTML=`<div class="qsec"><h3>Now Playing</h3>${r(t)}</div><div class="qsec"><h3>Up Next on Spotify</h3>${nx.length?nx.map(r).join(''):'<p>Nothing queued after this song.</p>'}<p>Use ⋯ → Add to Queue on any Spotify song to add more.</p></div>`}
 
 /* ---------- language sections (from the user's Spotify) ---------- */
+/* What counts as "not new film/pop music" in language sections (still findable in Search). */
+const SKIP_RX=/ayy?app?a|ayy?app?an|ayappa|swamiye|saranam|sharanam|shranam|sabarimala|devotional|bhajans?|bhakti|bhakthi|bhakthi|keerthan|kirtan|aart[hi]i?|chalisa|mantra|stotra|stothra|suprabhat|slokas?|namavali|mahabali|onam special|carols?|christmas|church|worship|jesus|christian|\bgod\b|allah|islamic|mappila|\bmadh\b|nabidin|murugan|ganesh|ganapath|guruvayur|venkatesw|balaji|hanuman|sai baba|amman songs|temple|prayer|dialogues?|karaoke|instrumental|ringtone|lullab|lo-?fi|slowed|reverb|\b8d\b|mashup|jukebox|best of|\bhits\b|top \d+|night drive|heartbreak|non-?stop|collection|vol\.? ?\d|\bspecial\b/i;
+const skipName=n=>SKIP_RX.test(String(n||''));
+function filmOf(n){n=String(n||'');let m=n.match(/from\s+(?:the\s+)?(?:movie\s+|film\s+)?["“”']([^"“”']{2,60})["“”']/i);if(m)return m[1].trim();
+ m=n.match(/^(.{2,60}?)\s*[\(\[\-–:]\s*(?:original\s+)?(?:motion\s+picture\s+)?(?:soundtrack|ost|movie songs?|film songs?)\b/i);if(m)return m[1].replace(/[\(\[]$/,'').trim();return null}
+
 const LANGS={
  malayalam:{name:'Malayalam',native:'മലയാളം',kw:'malayalam',genres:['malayalam pop','malayalam indie','mollywood']},
  tamil:{name:'Tamil',native:'தமிழ்',kw:'tamil',genres:['tamil pop','kollywood','tamil indie']},
@@ -1207,15 +1213,21 @@ async function spLang(k){
   }
   if(tracks.size>=80)break;
  }
- tracks.forEach(t=>{const a=t.album;if(a&&a.id&&a.album_type!=='compilation'&&!albums.has(a.id))albums.set(a.id,a)});
+ const filmByAlbum={};
+ tracks.forEach(t=>{const a=t.album;if(!a||!a.id)return;const f=filmOf(t.name)||filmOf(a.name);if(f&&!filmByAlbum[a.id])filmByAlbum[a.id]=f;if(a.album_type!=='compilation'&&!albums.has(a.id))albums.set(a.id,a)});
+ if(k!=='international')for(const q of [`${L.kw} soundtrack ${yr}`,`${L.kw} movie songs ${yr}`,`${L.kw} film ${yr}`]){try{const j=await api('/search?'+new URLSearchParams({q,type:'album',limit:'10'}));((j.albums&&j.albums.items)||[]).filter(a=>a&&a.id&&a.album_type!=='compilation').forEach(a=>{if(!albums.has(a.id))albums.set(a.id,a)})}catch(e){}}
  try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?'tag:new':`${L.kw} tag:new`,type:'album',limit:'10'}));((j.albums&&j.albums.items)||[]).filter(a=>a&&a.id).forEach(a=>{if(!albums.has(a.id))albums.set(a.id,a)})}catch(e){lastErr=lastErr||e}
  let playlists=[];
- try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?`global top hits ${y}`:`${L.name} hits ${y}`,type:'playlist',limit:'10'}));playlists=((j.playlists&&j.playlists.items)||[]).filter(p=>p&&p.id)}catch(e){}
- const al=[...albums.values()].sort((a,b)=>String(b.release_date||'').localeCompare(String(a.release_date||''))).slice(0,24);
- let tr=[...tracks.values()];
+ try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?`global top hits ${y}`:`${L.name} hits ${y}`,type:'playlist',limit:'10'}));playlists=((j.playlists&&j.playlists.items)||[]).filter(p=>p&&p.id&&!skipName(p.name.replace(/\bhits\b/ig,'')))}catch(e){}
+ const byDate=(a,b)=>String(b.release_date||'').localeCompare(String(a.release_date||''));
+ const clean=[...albums.values()].filter(a=>!skipName(a.name)&&!(a.artists||[]).some(x=>skipName(x.name)));
+ clean.forEach(a=>{a._film=filmByAlbum[a.id]||filmOf(a.name)});
+ const films=k==='international'?[]:clean.filter(a=>a._film).sort(byDate).slice(0,24);
+ const al=clean.filter(a=>!a._film||k==='international').sort(byDate).slice(0,24);
+ let tr=[...tracks.values()].filter(t=>!skipName(t.name)&&!skipName(t.album&&t.album.name));
  if(tr.some(t=>typeof t.popularity==='number'))tr.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
  tr=tr.slice(0,40);
- const res={albums:al,tracks:tr,playlists,err:(!al.length&&!tr.length&&lastErr)?spErr(lastErr):null,at:Date.now()};
+ const res={films,albums:al,tracks:tr,playlists,err:(!al.length&&!tr.length&&lastErr)?spErr(lastErr):null,at:Date.now()};
  spCache['lang:'+k]=res;spCtx['sp:lang:'+k]={name:k==='international'?'Top Trending':L.name+' Top Songs',uri:null,tracks:tr};
  return res;
 }
@@ -1228,11 +1240,12 @@ function vLang(k){
   return {title:L.name,back:true,body:head+`<div class="empty"><span class="spin" style="display:inline-block"></span><p style="margin-top:12px">Finding the newest ${esc(k==='international'?'trending':L.name)} music…</p></div>`}}
  if(r.err)return {title:L.name,back:true,body:head+empty(I.note,'Couldn’t load this section',esc(r.err),'Try Again','langretry')};
  const key='sp:lang:'+k;spCtx[key]=spCtx[key]||{name:L.name,uri:null,tracks:r.tracks};
- const albumsHTML=r.albums.length?`<h2 class="sh">New Releases</h2><div class="shelf">${r.albums.map(a=>card('#/spa/'+encodeURIComponent(a.id),spCover(spImg(a.images),'cv'),a.name,(spArtists(a)?spArtists(a)+' · ':'')+fmtDate(a.release_date))).join('')}</div>`:'';
+ const filmsHTML=(r.films||[]).length?`<h2 class="sh">New Film Songs</h2><div class="shelf">${r.films.map(a=>card('#/spa/'+encodeURIComponent(a.id),spCover(spImg(a.images),'cv'),a.name.replace(/\s*[\(\[]\s*from\s+[^\)\]]*[\)\]]/i,''),'Film · '+a._film+' · '+fmtDate(a.release_date))).join('')}</div>`:'';
+ const albumsHTML=r.albums.length?`<h2 class="sh">${k==='international'?'New Releases':'New Singles & Albums'}</h2><div class="shelf">${r.albums.map(a=>card('#/spa/'+encodeURIComponent(a.id),spCover(spImg(a.images),'cv'),a.name,(spArtists(a)?spArtists(a)+' · ':'')+fmtDate(a.release_date))).join('')}</div>`:'';
  const songsHTML=r.tracks.length?`<h2 class="sh">${k==='international'?'Trending Now':'Top Songs'}<button class="ltext" data-act="spplay" data-key="${key}">${I.play}Play</button></h2><div class="list">${r.tracks.slice(0,25).map((t,i)=>sprow(t,key,i)).join('')}</div>`:'';
  const plHTML=r.playlists.length?`<h2 class="sh">Playlists</h2><div class="shelf">${r.playlists.map(p=>card('#/spp/'+encodeURIComponent(p.id),spCover(spImg(p.images),'cv'),p.name,(p.owner&&p.owner.display_name)||'')).join('')}</div>`:'';
- const body=k==='international'?songsHTML+albumsHTML+plHTML:albumsHTML+songsHTML+plHTML;
- return {title:L.name,back:true,right:`<button class="ib" data-act="langretry" aria-label="Refresh">${I.repeat}</button>`,body:head+(body||empty(I.note,'Nothing found yet','Spotify didn’t return music for this section. Try again later.','Try Again','langretry'))+`<p class="spnote">From Spotify · newest releases first</p>`};
+ const body=k==='international'?songsHTML+albumsHTML+plHTML:filmsHTML+albumsHTML+songsHTML+plHTML;
+ return {title:L.name,back:true,right:`<button class="ib" data-act="langretry" aria-label="Refresh">${I.repeat}</button>`,body:head+(body||empty(I.note,'Nothing found yet','Spotify didn’t return music for this section. Try again later.','Try Again','langretry'))+`<p class="spnote">From Spotify · newest first · devotional and compilations are left out here (find them in Search)</p>`};
 }
 function homeTrending(){
  if(!SP.token)return '';const r=spCache['lang:international'];
