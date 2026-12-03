@@ -269,6 +269,13 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .form .err{color:#ff453a;font-size:var(--fs-s);min-height:18px;margin-top:var(--sp1)}
 .form .row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3);margin-top:var(--sp3)}
 
+.langs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp2);padding:0 var(--sp5)}
+.lang{position:relative;overflow:hidden;border-radius:var(--r-m);height:84px;color:#fff;text-align:left;padding:var(--sp2) var(--sp3);display:flex;flex-direction:column;justify-content:flex-end}
+.lang img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lang b,.lang span{position:relative;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.lang b{font-size:var(--fs-m);line-height:1.15;overflow-wrap:anywhere}.lang span{font-size:var(--fs-xs);opacity:.92;font-weight:600}
+.lang.wide{grid-column:span 3;height:72px;flex-direction:row;align-items:center;justify-content:space-between}
+@media (min-width:700px){.langs{grid-template-columns:repeat(6,minmax(0,1fr))}.lang.wide{grid-column:span 6}}
 .spcard{display:flex;align-items:center;gap:var(--sp4);margin:0 var(--sp5) var(--sp2);padding:var(--sp4);border-radius:var(--r-l);background:linear-gradient(135deg,rgba(30,215,96,.22),rgba(30,215,96,.06));border:.5px solid rgba(30,215,96,.35)}
 .spcard .rt .t1{font-weight:700;white-space:normal}.spcard .rt .t2{white-space:normal}
 .spbtn{flex:none;min-height:40px;padding:0 var(--sp4);border-radius:var(--r-pill);background:#1ed760;color:#000;font-weight:700;font-size:var(--fs-s)}
@@ -866,6 +873,8 @@ function vHome(){
  return {title:'Home',body:`<h1 class="large">Home</h1><p class="sub">${greeting()}${first?' — start with something below':''}</p>
  <div class="chips" role="group" aria-label="Filter">${[['all','All'],['albums','Albums'],['playlists','Playlists']].map(([k,l])=>`<button class="chip" data-hf="${k}" aria-pressed="${homeFilter===k}">${l}</button>`).join('')}</div>
  ${spHomeBlock()}
+ ${langTiles()}
+ ${homeTrending()}
  <h2 class="sh">${first?'Start here':'Jump back in'}</h2><div class="grid2">${tiles}</div>
  ${showP?`<h2 class="sh">Made for You</h2><div class="shelf">${Object.values(PL).map(plCard).join('')}</div>`:''}
  ${showP&&S.playlists.length?`<h2 class="sh">Your Playlists</h2><div class="shelf">${S.playlists.map(p=>plCard(getPlaylist(p.id))).join('')}</div>`:''}
@@ -1152,6 +1161,63 @@ function spRenderQueue(q){const t=spCur();if(!t){q.innerHTML='';return}const nx=
  const r=x=>`<div class="row"><span class="ra-wrap">${spCover(spImg(x.album&&x.album.images,true),'ra')}</span><div class="rt"><div class="t1">${esc(x.name)}</div><div class="t2">${esc(spArtists(x))}</div></div></div>`;
  q.innerHTML=`<div class="qsec"><h3>Now Playing</h3>${r(t)}</div><div class="qsec"><h3>Up Next on Spotify</h3>${nx.length?nx.map(r).join(''):'<p>Nothing queued after this song.</p>'}<p>Use ⋯ → Add to Queue on any Spotify song to add more.</p></div>`}
 
+/* ---------- language sections (from the user's Spotify) ---------- */
+const LANGS={
+ malayalam:{name:'Malayalam',native:'മലയാളം',kw:'malayalam',genres:['malayalam pop','malayalam indie','mollywood']},
+ tamil:{name:'Tamil',native:'தமிழ்',kw:'tamil',genres:['tamil pop','kollywood','tamil indie']},
+ telugu:{name:'Telugu',native:'తెలుగు',kw:'telugu',genres:['telugu pop','tollywood','telugu indie']},
+ kannada:{name:'Kannada',native:'ಕನ್ನಡ',kw:'kannada',genres:['kannada pop','sandalwood','kannada indie']},
+ hindi:{name:'Hindi',native:'हिन्दी',kw:'hindi',genres:['filmi','bollywood','desi pop','hindi indie']},
+ international:{name:'International',native:'Top trending songs',kw:'',genres:[]},
+};
+const LANG_ORDER=['malayalam','tamil','telugu','kannada','hindi'];
+function langTiles(){return `<h2 class="sh">Browse by Language</h2><div class="langs">${LANG_ORDER.map(k=>`<a class="lang" href="#/lang/${k}"><img src="${art(hash('lang'+k))}" alt=""><span>${esc(LANGS[k].native)}</span><b>${esc(LANGS[k].name)}</b></a>`).join('')}<a class="lang" href="#/lang/international"><img src="${art(hash('langintl'))}" alt=""><span>Worldwide</span><b>Top Trending</b></a></div>`}
+const fmtDate=d=>{if(!d)return '';const p=String(d).split('-');if(p.length<3)return p[0];try{return new Date(d+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}catch(e){return d}};
+async function spLang(k){
+ const L=LANGS[k],y=new Date().getFullYear(),yr=`year:${y-1}-${y}`,tracks=new Map(),albums=new Map();let lastErr=null;
+ const qs=k==='international'?[yr,`tag:new`,`year:${y}`]:L.genres.map(g=>`genre:"${g}" ${yr}`).concat([`${L.kw} ${yr}`]);
+ for(const q of qs){
+  for(const off of [0,10,20]){
+   try{const j=await api('/search?'+new URLSearchParams({q,type:'track',limit:'10',offset:String(off)}));const it=((j.tracks&&j.tracks.items)||[]).filter(t=>t&&t.id);
+    it.forEach(t=>{if(!tracks.has(t.id))tracks.set(t.id,t)});if(it.length<10)break}
+   catch(e){lastErr=e;break}
+  }
+  if(tracks.size>=80)break;
+ }
+ tracks.forEach(t=>{const a=t.album;if(a&&a.id&&a.album_type!=='compilation'&&!albums.has(a.id))albums.set(a.id,a)});
+ try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?'tag:new':`${L.kw} tag:new`,type:'album',limit:'10'}));((j.albums&&j.albums.items)||[]).filter(a=>a&&a.id).forEach(a=>{if(!albums.has(a.id))albums.set(a.id,a)})}catch(e){lastErr=lastErr||e}
+ let playlists=[];
+ try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?`global top hits ${y}`:`${L.name} hits ${y}`,type:'playlist',limit:'10'}));playlists=((j.playlists&&j.playlists.items)||[]).filter(p=>p&&p.id)}catch(e){}
+ const al=[...albums.values()].sort((a,b)=>String(b.release_date||'').localeCompare(String(a.release_date||''))).slice(0,24);
+ let tr=[...tracks.values()];
+ if(tr.some(t=>typeof t.popularity==='number'))tr.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
+ tr=tr.slice(0,40);
+ const res={albums:al,tracks:tr,playlists,err:(!al.length&&!tr.length&&lastErr)?spErr(lastErr):null,at:Date.now()};
+ spCache['lang:'+k]=res;spCtx['sp:lang:'+k]={name:k==='international'?'Top Trending':L.name+' Top Songs',uri:null,tracks:tr};
+ return res;
+}
+function vLang(k){
+ const L=LANGS[k];if(!L)return notFound();
+ const head=`<h1 class="large">${esc(k==='international'?'Top Trending':L.name)}</h1><p class="sub">${esc(k==='international'?'The songs the world is playing right now':L.native)}</p>`;
+ if(!SP.token)return {title:L.name,back:true,body:head+spConnectCard()+`<p class="spnote">Language sections use your Spotify account to show real ${esc(L.name)} songs and albums.</p>`};
+ const r=spCache['lang:'+k],h=location.hash;
+ if(!r){if(!spCache['lang:'+k+':busy']){spCache['lang:'+k+':busy']=1;spLang(k).catch(e=>{spCache['lang:'+k]={albums:[],tracks:[],playlists:[],err:spErr(e)}}).finally(()=>{delete spCache['lang:'+k+':busy'];if(location.hash===h)render(true)})}
+  return {title:L.name,back:true,body:head+`<div class="empty"><span class="spin" style="display:inline-block"></span><p style="margin-top:12px">Finding the newest ${esc(k==='international'?'trending':L.name)} music…</p></div>`}}
+ if(r.err)return {title:L.name,back:true,body:head+empty(I.note,'Couldn’t load this section',esc(r.err),'Try Again','langretry')};
+ const key='sp:lang:'+k;spCtx[key]=spCtx[key]||{name:L.name,uri:null,tracks:r.tracks};
+ const albumsHTML=r.albums.length?`<h2 class="sh">New Releases</h2><div class="shelf">${r.albums.map(a=>card('#/spa/'+encodeURIComponent(a.id),spCover(spImg(a.images),'cv'),a.name,(spArtists(a)?spArtists(a)+' · ':'')+fmtDate(a.release_date))).join('')}</div>`:'';
+ const songsHTML=r.tracks.length?`<h2 class="sh">${k==='international'?'Trending Now':'Top Songs'}<button class="ltext" data-act="spplay" data-key="${key}">${I.play}Play</button></h2><div class="list">${r.tracks.slice(0,25).map((t,i)=>sprow(t,key,i)).join('')}</div>`:'';
+ const plHTML=r.playlists.length?`<h2 class="sh">Playlists</h2><div class="shelf">${r.playlists.map(p=>card('#/spp/'+encodeURIComponent(p.id),spCover(spImg(p.images),'cv'),p.name,(p.owner&&p.owner.display_name)||'')).join('')}</div>`:'';
+ const body=k==='international'?songsHTML+albumsHTML+plHTML:albumsHTML+songsHTML+plHTML;
+ return {title:L.name,back:true,right:`<button class="ib" data-act="langretry" aria-label="Refresh">${I.repeat}</button>`,body:head+(body||empty(I.note,'Nothing found yet','Spotify didn’t return music for this section. Try again later.','Try Again','langretry'))+`<p class="spnote">From Spotify · newest releases first</p>`};
+}
+function homeTrending(){
+ if(!SP.token)return '';const r=spCache['lang:international'];
+ if(!r){if(!spCache['lang:international:busy']){spCache['lang:international:busy']=1;spLang('international').catch(()=>{}).finally(()=>{delete spCache['lang:international:busy'];if(route.name==='home')render(true)})}return `<h2 class="sh">International Top Trending</h2><p class="spnote">Loading…</p>`}
+ if(!r.tracks.length)return '';
+ return `<h2 class="sh">International Top Trending<a class="ltext" href="#/lang/international">See All</a></h2><div class="list">${r.tracks.slice(0,5).map((t,i)=>sprow(t,'sp:lang:international',i)).join('')}</div>`;
+}
+
 /* ---------- router ---------- */
 let route={name:'home',id:null};const tabRoute={home:'#/home',search:'#/search',library:'#/library'};let activeTab='home';const scrollMem={};const hstack=[];
 function parse(h){const p=(h||'').replace(/^#\/?/,'').split('/');return{name:p[0]||'home',id:p[1]?decodeURIComponent(p[1]):null}}
@@ -1164,6 +1230,7 @@ function render(keepScroll){
  switch(route.name){case 'home':v=vHome();break;case 'search':v=vSearch();break;case 'library':v=vLibrary();break;
   case 'album':v=collection('album',route.id);break;case 'playlist':v=collection('playlist',route.id);break;case 'liked':v=collection('liked');break;
   case 'artist':v=vArtist(route.id);break;
+  case 'lang':v=vLang(route.id);break;
   case 'spp':v=vSpColl('playlist',route.id);break;case 'spa':v=vSpColl('album',route.id);break;case 'spl':v=vSpColl('liked');break;default:v=vHome()}
  const y=keepScroll?scrollY:(scrollMem[location.hash]||0);
  $('#view').innerHTML=v.body;document.title=(v.title==='Home'?'':v.title+' — ')+'Duaatify';
@@ -1199,6 +1266,7 @@ document.addEventListener('click',e=>{
   else if(a==='findsongs'){go('#/search')}
   else if(a==='gohome')go('#/home');
   else if(a==='splogin')spLogin();
+  else if(a==='langretry'){delete spCache['lang:'+route.id];render(true)}
   else if(a==='spacct')openSheet(`<div class="grp"><div class="sh-head"><div class="rt"><div class="t1">Spotify</div><div class="t2">Connected as ${esc(SP.me?SP.me.display_name||SP.me.id:'you')}</div></div></div>${opt('splogout','Disconnect Spotify','','danger')}</div>${cancel()}`);
   else if(a==='spplay')spPlay(act.dataset.key,0);
   else if(a==='spshuf')spPlay(act.dataset.key,-1);
