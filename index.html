@@ -1203,9 +1203,28 @@ const LANGS={
 const LANG_ORDER=['malayalam','tamil','telugu','kannada','hindi'];
 function langTiles(){return `<h2 class="sh">Browse by Language</h2><div class="langs">${LANG_ORDER.map(k=>`<a class="lang" href="#/lang/${k}"><img src="${art(hash('lang'+k))}" alt=""><span>${esc(LANGS[k].native)}</span><b>${esc(LANGS[k].name)}</b></a>`).join('')}<a class="lang" href="#/lang/international"><img src="${art(hash('langintl'))}" alt=""><span>Worldwide</span><b>Top Trending</b></a></div>`}
 const fmtDate=d=>{if(!d)return '';const p=String(d).split('-');if(p.length<3)return p[0];try{return new Date(d+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}catch(e){return d}};
+
+/* Worldwide trending: songs from global chart playlists (Spotify's own editorial charts are closed to personal apps). */
+async function spGlobalChart(y){
+ const qs=[`top 50 global ${y}`,`global top hits ${y}`,`billboard hot 100 ${y}`,`top hits ${y} worldwide`],pls=[],seen=new Set();
+ for(const q of qs){
+  try{const j=await api('/search?'+new URLSearchParams({q,type:'playlist',limit:'5'}));
+   for(const p of ((j.playlists&&j.playlists.items)||[])){if(!p||!p.id||seen.has(p.id)||(p.owner&&p.owner.id==='spotify'))continue;if(!/global|world|hot 100|billboard|top 50|top hits|chart/i.test(p.name))continue;seen.add(p.id);pls.push(p);break}}catch(e){}
+  if(pls.length>=3)break;
+ }
+ const lists=[];
+ for(const p of pls){
+  let items=[];try{const j=await api('/playlists/'+encodeURIComponent(p.id)+'/tracks?limit=50');items=j.items||[]}catch(e){try{const j=await api('/playlists/'+encodeURIComponent(p.id)+'/items?limit=50');items=j.items||[]}catch(e2){}}
+  lists.push(items.map(x=>x.track||x.item).filter(t=>t&&t.id&&t.type!=='episode'));
+ }
+ const out=[],ids=new Set(),max=Math.max(0,...lists.map(l=>l.length));
+ for(let i=0;i<max;i++)for(const l of lists){const t=l[i];if(t&&!ids.has(t.id)){ids.add(t.id);out.push(t)}}
+ return {tracks:out,playlists:pls};
+}
 async function spLang(k){
  const L=LANGS[k],y=new Date().getFullYear(),yr=`year:${y-1}-${y}`,tracks=new Map(),albums=new Map();let lastErr=null;
- const qs=k==='international'?[yr,`tag:new`,`year:${y}`]:L.genres.map(g=>`genre:"${g}" ${yr}`).concat([`${L.kw} ${yr}`]);
+ let chart=null;if(k==='international'){try{chart=await spGlobalChart(y)}catch(e){}}
+ const qs=k==='international'?(chart&&chart.tracks.length>=15?[]:[yr,`tag:new`]):L.genres.map(g=>`genre:"${g}" ${yr}`).concat([`${L.kw} ${yr}`]);
  for(const q of qs){
   for(const off of [0,10,20]){
    try{const j=await api('/search?'+new URLSearchParams({q,type:'track',limit:'10',offset:String(off)}));const it=((j.tracks&&j.tracks.items)||[]).filter(t=>t&&t.id);
@@ -1218,8 +1237,8 @@ async function spLang(k){
  tracks.forEach(t=>{const a=t.album;if(!a||!a.id)return;const f=filmOf(t.name)||filmOf(a.name);if(f&&!filmByAlbum[a.id])filmByAlbum[a.id]=f;if(a.album_type!=='compilation'&&!albums.has(a.id))albums.set(a.id,a)});
  if(k!=='international')for(const q of [`${L.kw} soundtrack ${yr}`,`${L.kw} movie songs ${yr}`,`${L.kw} film ${yr}`]){try{const j=await api('/search?'+new URLSearchParams({q,type:'album',limit:'10'}));((j.albums&&j.albums.items)||[]).filter(a=>a&&a.id&&a.album_type!=='compilation').forEach(a=>{if(!albums.has(a.id))albums.set(a.id,a)})}catch(e){}}
  try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?'tag:new':`${L.kw} tag:new`,type:'album',limit:'10'}));((j.albums&&j.albums.items)||[]).filter(a=>a&&a.id).forEach(a=>{if(!albums.has(a.id))albums.set(a.id,a)})}catch(e){lastErr=lastErr||e}
- let playlists=[];
- try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?`global top hits ${y}`:`${L.name} hits ${y}`,type:'playlist',limit:'10'}));playlists=((j.playlists&&j.playlists.items)||[]).filter(p=>p&&p.id&&!skipName(p.name.replace(/\bhits\b/ig,'')))}catch(e){}
+ let playlists=[];if(k==='international'&&chart&&chart.playlists.length)playlists=chart.playlists.slice();
+ if(!playlists.length)try{const j=await api('/search?'+new URLSearchParams({q:k==='international'?`global top hits ${y}`:`${L.name} hits ${y}`,type:'playlist',limit:'10'}));playlists=((j.playlists&&j.playlists.items)||[]).filter(p=>p&&p.id&&!skipName(p.name.replace(/\bhits\b/ig,'')))}catch(e){}
  const byDate=(a,b)=>String(b.release_date||'').localeCompare(String(a.release_date||''));
  const clean=[...albums.values()].filter(a=>!skipName(a.name)&&!(a.artists||[]).some(x=>skipName(x.name)));
  clean.forEach(a=>{a._film=filmByAlbum[a.id]||filmOf(a.name)});
@@ -1228,6 +1247,12 @@ async function spLang(k){
  const al=dedupe(clean.filter(a=>!a._film||k==='international').sort(byDate)).slice(0,24);
  let tr=[...tracks.values()].filter(t=>!skipName(t.name)&&!skipName(t.album&&t.album.name));
  if(tr.some(t=>typeof t.popularity==='number'))tr.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
+ if(k==='international'){
+  const notFilm=t=>!filmOf(t.name)&&!filmOf(t.album&&t.album.name);
+  if(chart&&chart.tracks.length>=15){tr=chart.tracks.filter(t=>!skipName(t.name));if(tr.some(t=>typeof t.popularity==='number'))tr.sort((a,b)=>(b.popularity||0)-(a.popularity||0))}
+  else tr=tr.filter(notFilm);
+  for(let i=al.length-1;i>=0;i--)if(al[i]._film||filmOf(al[i].name))al.splice(i,1);
+ }
  tr=tr.slice(0,40);
  const res={films,albums:al,tracks:tr,playlists,err:(!al.length&&!tr.length&&lastErr)?spErr(lastErr):null,at:Date.now()};
  spCache['lang:'+k]=res;spCtx['sp:lang:'+k]={name:k==='international'?'Top Trending':L.name+' Top Songs',uri:null,tracks:tr};
