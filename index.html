@@ -266,6 +266,9 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .form label{display:block;font-size:var(--fs-s);color:var(--label2);margin-bottom:var(--sp1)}
 .form input{width:100%;height:44px;border-radius:var(--r-s);border:1px solid transparent;background:var(--fill);color:var(--label);font:inherit;padding:0 var(--sp3);outline:0}
 .form input:focus{border-color:var(--accent)}
+.form textarea{width:100%;min-height:150px;border-radius:var(--r-s);border:1px solid transparent;background:var(--fill);color:var(--label);font:inherit;font-size:var(--fs-m);padding:var(--sp3);outline:0;resize:vertical}
+.form textarea:focus{border-color:var(--accent)}
+.form .hint{font-size:var(--fs-s);color:var(--label2);margin:var(--sp1) 0 var(--sp3);line-height:1.4}
 .form .err{color:#ff453a;font-size:var(--fs-s);min-height:18px;margin-top:var(--sp1)}
 .form .row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3);margin-top:var(--sp3)}
 
@@ -497,7 +500,7 @@ function lyrics(t){
 }
 
 /* ---------- user state ---------- */
-function defaults(){return{liked:[],savedAlbums:[],savedPlaylists:[],followed:[],playlists:[],recent:[],libSort:'recent',libView:'list',libFilter:null,player:null}}
+function defaults(){return{spImports:[],liked:[],savedAlbums:[],savedPlaylists:[],followed:[],playlists:[],recent:[],libSort:'recent',libView:'list',libFilter:null,player:null}}
 const S=(()=>{try{return Object.assign(defaults(),JSON.parse(localStorage.getItem('tune.v1')||'{}'))}catch(e){return defaults()}})();
 function save(){try{localStorage.setItem('tune.v1',JSON.stringify(S))}catch(e){}}
 function getPlaylist(id){if(PL[id])return PL[id];const p=S.playlists.find(x=>x.id===id);return p?Object.assign({own:true,owner:'You',seed:hash(id)},p):null}
@@ -808,7 +811,7 @@ function playlistForm(existing,thenAdd){
  <div class="row2"><button type="button" class="btn" data-sa="cancel">Cancel</button><button class="btn solid" type="submit">${existing?'Save':'Create'}</button></div></form></div>`);
 }
 sheet.addEventListener('submit',e=>{
- e.preventDefault();const f=e.target,name=$('#plName').value.trim();
+ e.preventDefault();if(e.target.id==='impForm'){impRun();return}const f=e.target,name=$('#plName').value.trim();
  if(!name){$('#plErr').textContent='Give your playlist a name first.';$('#plName').focus();return}
  if(f.dataset.edit==='1'){const p=S.playlists.find(x=>x.id===f.dataset.id);if(p)p.name=name;save();closeSheet();toast('Playlist renamed');render();return}
  const p={id:f.dataset.id,name,items:[],at:Date.now()};S.playlists.unshift(p);
@@ -840,6 +843,9 @@ sheet.addEventListener('click',e=>{
  else if(a==='spunlike'){closeSheet();spSetLike(spSheetT.id,false)}
  else if(a==='spalbum'){closeSheet();closeNP();go('#/spa/'+spSheetT.album.id)}
  else if(a==='splogout'){closeSheet();spLogout()}
+ else if(a==='newplain'){playlistForm(null)}
+ else if(a==='impam'){impSheet()}
+ else if(a==='impdelyes'){S.spImports=(S.spImports||[]).filter(x=>x.id!==b.dataset.id);save();closeSheet();toast('Imported playlist deleted');go('#/library')}
 });
 function like(tid){const on=toggleIn(S.liked,tid);save();toast(on?'Added to Liked Songs':'Removed from Liked Songs');updateUI();if(route.name==='liked'||route.name==='library')render();else $$(`[data-like="${tid}"]`).forEach(b=>{b.innerHTML=on?I.heartF:I.heart})}
 
@@ -1081,7 +1087,8 @@ function spLibrary(){
  const pls=spCache.myPl;
  const acct=`<p class="spnote">Connected${SP.me?' as <b>'+esc(SP.me.display_name||SP.me.id)+'</b>':''} · <button data-act="spacct">Manage</button></p>`;
  if(!pls)return acct+`<div class="empty"><span class="spin" style="display:inline-block"></span><p style="margin-top:12px">Loading your Spotify playlists…</p></div>`;
- return acct+`<div class="list"><a class="row" href="#/spl">${cover('liked','ra')}<div class="rt"><div class="t1">Liked Songs</div><div class="t2">Spotify</div></div></a>${pls.map(p=>`<a class="row" href="#/spp/${encodeURIComponent(p.id)}">${spCover(spImg(p.images,true),'ra')}<div class="rt"><div class="t1">${esc(p.name)}</div><div class="t2">Playlist · ${esc((p.owner&&p.owner.display_name)||'Spotify')}</div></div></a>`).join('')}</div>${spCache.myPlErr?`<p class="spnote">${esc(spCache.myPlErr)}</p>`:''}${!pls.length&&!spCache.myPlErr?'<p class="spnote">No playlists on this account yet.</p>':''}`;
+ const imps=(S.spImports||[]).map(im=>`<a class="row" href="#/spi/${encodeURIComponent(im.id)}">${spCover(spImg(im.tracks[0]&&im.tracks[0].album&&im.tracks[0].album.images,true),'ra')}<div class="rt"><div class="t1">${esc(im.name)}</div><div class="t2">Imported from Apple Music · ${im.tracks.length} songs</div></div></a>`).join('');
+ return acct+`<div class="lhead"><button class="ltext" data-act="impam">${I.addq}Import from Apple Music</button></div><div class="list">${imps}<a class="row" href="#/spl">${cover('liked','ra')}<div class="rt"><div class="t1">Liked Songs</div><div class="t2">Spotify</div></div></a>${pls.map(p=>`<a class="row" href="#/spp/${encodeURIComponent(p.id)}">${spCover(spImg(p.images,true),'ra')}<div class="rt"><div class="t1">${esc(p.name)}</div><div class="t2">Playlist · ${esc((p.owner&&p.owner.display_name)||'Spotify')}</div></div></a>`).join('')}</div>${spCache.myPlErr?`<p class="spnote">${esc(spCache.myPlErr)}</p>`:''}${!pls.length&&!spCache.myPlErr?'<p class="spnote">No playlists on this account yet.</p>':''}`;
 }
 async function spFetchColl(kind,id){
  const key=kind==='liked'?'sp:liked':'sp:'+kind+':'+id;
@@ -1093,14 +1100,15 @@ async function spFetchColl(kind,id){
  return key;
 }
 function vSpColl(kind,id){
+ if(kind==='import'){const im=(S.spImports||[]).find(x=>x.id===id);if(!im)return notFound();const k='sp:imp:'+id;spCtx[k]={name:im.name,uri:null,img:spImg(im.tracks[0]&&im.tracks[0].album&&im.tracks[0].album.images),by:'Imported from Apple Music',meta:im.tracks.length+' of '+im.total+' songs found on Spotify',tracks:im.tracks,miss:im.missing||[]}}
  if(!SP.token)return {title:'Spotify',back:true,body:spConnectCard()};
- const key=kind==='liked'?'sp:liked':'sp:'+kind+':'+id,c=spCtx[key],h=location.hash;
+ const key=kind==='import'?'sp:imp:'+id:kind==='liked'?'sp:liked':'sp:'+kind+':'+id,c=spCtx[key],h=location.hash;
  if(!c){spFetchColl(kind,id).then(()=>{if(location.hash===h)render(true)}).catch(e=>{spCtx[key+':err']=spErr(e);if(location.hash===h)render(true)});
   const err=spCtx[key+':err'];if(err){delete spCtx[key+':err'];return {title:'Spotify',back:true,body:empty(I.note,'Couldn’t open this',esc(err),'Go Home','gohome')}}
   return {title:'Loading',back:true,body:`<div class="empty"><span class="spin" style="display:inline-block"></span><p style="margin-top:12px">Loading from Spotify…</p></div>`}}
  const mins=Math.round(c.tracks.reduce((s,t)=>s+(t.duration_ms||0),0)/60000);
- return {title:c.name,back:true,body:`<div class="hero">${kind==='liked'?cover('liked'):spCover(c.img,'cv')}<h1>${esc(c.name)}</h1><div class="by">${esc(c.by)}</div><div class="meta">${esc(c.meta)}</div>${c.desc?`<div class="desc">${esc(c.desc)}</div>`:''}</div>
- ${c.tracks.length?`<div class="btns"><button class="btn solid" data-act="spplay" data-key="${esc(key)}">${I.play}Play</button><button class="btn" data-act="spshuf" data-key="${esc(key)}">${I.shuffle}Shuffle</button></div><div class="list">${c.tracks.map((t,i)=>sprow(t,key,i)).join('')}</div><div class="foot">${c.tracks.length} song${c.tracks.length===1?'':'s'}, ${mins} minutes · from Spotify</div>`:empty(I.note,'Nothing here yet','This list has no playable songs.','','')}`};
+ return {title:c.name,back:true,right:kind==='import'?`<button class="ib" data-act="impdel" data-id="${esc(id)}" aria-label="Delete imported playlist">${I.trash}</button>`:'',body:`<div class="hero">${kind==='liked'?cover('liked'):spCover(c.img,'cv')}<h1>${esc(c.name)}</h1><div class="by">${esc(c.by)}</div><div class="meta">${esc(c.meta)}</div>${c.desc?`<div class="desc">${esc(c.desc)}</div>`:''}</div>
+ ${c.tracks.length?`<div class="btns"><button class="btn solid" data-act="spplay" data-key="${esc(key)}">${I.play}Play</button><button class="btn" data-act="spshuf" data-key="${esc(key)}">${I.shuffle}Shuffle</button></div><div class="list">${c.tracks.map((t,i)=>sprow(t,key,i)).join('')}</div><div class="foot">${c.tracks.length} song${c.tracks.length===1?'':'s'}, ${mins} minutes · from Spotify</div>${c.miss&&c.miss.length?`<p class="spnote">Not found on Spotify (${c.miss.length}): ${esc(c.miss.slice(0,30).join(' · '))}${c.miss.length>30?' …':''}</p>`:''}`:empty(I.note,'Nothing here yet','This list has no playable songs.','','')}`};
 }
 function spSearchHTML(){
  if(!searchQ.trim())return `<p class="spnote">Search all of Spotify — songs, albums and playlists.</p>`;
@@ -1218,10 +1226,52 @@ function homeTrending(){
  return `<h2 class="sh">International Top Trending<a class="ltext" href="#/lang/international">See All</a></h2><div class="list">${r.tracks.slice(0,5).map((t,i)=>sprow(t,'sp:lang:international',i)).join('')}</div>`;
 }
 
+/* ---------- import a playlist from Apple Music (pasted song list) ---------- */
+function impSheet(){
+ if(!SP.token){openSheet(`<div class="grp"><div class="form"><h3>Import from Apple Music</h3><p class="hint">Connect your Spotify account first. Duaatify finds each Apple Music song on Spotify so it can play it.</p><button class="btn solid" type="button" data-sa="cancel" onclick="spLogin()" style="width:100%">Connect Spotify</button></div></div>${cancel()}`);return}
+ openSheet(`<div class="grp"><form class="form" id="impForm" novalidate><h3>Import from Apple Music</h3>
+ <label for="impName">Playlist name</label><input id="impName" maxlength="60" autocomplete="off" placeholder="My Apple Music playlist">
+ <label for="impText" style="margin-top:12px">Songs</label><textarea id="impText" placeholder="Paste the song list here"></textarea>
+ <p class="hint">Open the playlist on <b>music.apple.com</b>, select the song list, copy it and paste here. Or type one song per line, like <i>Song name - Artist</i>.</p>
+ <div class="err" id="impErr" role="alert"></div>
+ <div class="row2"><button type="button" class="btn" data-sa="cancel">Cancel</button><button class="btn solid" type="submit" id="impGo">Import</button></div></form></div>`);
+}
+function impParse(text){
+ const lines=text.split(/\r?\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean)
+  .filter(l=>!/^(song|artist|album|time|duration|title|preview|explicit|e|playlist|\d+ songs?.*|\d+ (hours?|minutes?).*)$/i.test(l));
+ const isDur=l=>/^\d{1,2}:\d{2}(:\d{2})?$/.test(l);
+ const out=[];
+ if(lines.some(isDur)){
+  let g=[];for(const l of lines){if(isDur(l)){if(g.length)out.push({title:g[0],artist:g[1]||''});g=[]}else if(!/^\d+$/.test(l))g.push(l)}
+  if(g.length)out.push({title:g[0],artist:g[1]||''});
+ }else{
+  for(const l of lines){const m=l.replace(/^\d+[.)]\s*/,'').split(/\s+[-–—]\s+|\t/);out.push({title:m[0],artist:m[1]||''})}
+ }
+ const seen=new Set();return out.filter(x=>x.title&&x.title.length<150).filter(x=>{const k=(x.title+'|'+x.artist).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,200);
+}
+async function impRun(){
+ const name=($('#impName').value||'').trim()||'Imported playlist',items=impParse($('#impText').value||'');
+ if(!items.length){$('#impErr').textContent='Paste at least one song first.';$('#impText').focus();return}
+ const btn=$('#impGo');btn.disabled=true;const tracks=[],missing=[];
+ const slim=t=>({id:t.id,name:t.name,uri:t.uri,duration_ms:t.duration_ms,explicit:t.explicit,artists:(t.artists||[]).map(a=>({name:a.name})),album:t.album?{id:t.album.id,name:t.album.name,images:(t.album.images||[]).length?[t.album.images[0],t.album.images[t.album.images.length-1]]:[]}:null});
+ for(let i=0;i<items.length;i++){
+  const it=items[i];btn.textContent=`Finding ${i+1} of ${items.length}…`;
+  const clean=s=>s.replace(/["]/g,'').replace(/\((feat|ft)\.?[^)]*\)/ig,'').trim();
+  const qs=it.artist?[`track:"${clean(it.title)}" artist:"${clean(it.artist)}"`,`${clean(it.title)} ${clean(it.artist)}`]:[clean(it.title)];
+  let hit=null;
+  for(const q of qs){try{const j=await api('/search?'+new URLSearchParams({q,type:'track',limit:'1'}));hit=j.tracks&&j.tracks.items&&j.tracks.items.filter(Boolean)[0];if(hit)break}catch(e){if(e.status===429){await new Promise(r=>setTimeout(r,1500))}else if(e.status===401){toast(spErr(e));btn.disabled=false;btn.textContent='Import';return}}}
+  if(hit&&!tracks.some(t=>t.id===hit.id))tracks.push(slim(hit));else if(!hit)missing.push(it.artist?it.title+' – '+it.artist:it.title);
+ }
+ if(!tracks.length){$('#impErr').textContent='None of those songs were found on Spotify. Check the list and try again.';btn.disabled=false;btn.textContent='Import';return}
+ const im={id:'i'+Date.now().toString(36),name,at:Date.now(),total:items.length,tracks,missing};
+ S.spImports=[im,...(S.spImports||[])];save();closeSheet();
+ toast(`Imported ${tracks.length} of ${items.length} songs`);go('#/spi/'+im.id);
+}
+
 /* ---------- router ---------- */
 let route={name:'home',id:null};const tabRoute={home:'#/home',search:'#/search',library:'#/library'};let activeTab='home';const scrollMem={};const hstack=[];
 function parse(h){const p=(h||'').replace(/^#\/?/,'').split('/');return{name:p[0]||'home',id:p[1]?decodeURIComponent(p[1]):null}}
-function go(h){if(location.hash===h)render();else location.hash=h}
+function go(h){if(skipPop){setTimeout(()=>go(h),40);return}if(location.hash===h)render();else location.hash=h}
 function render(keepScroll){
  route=parse(location.hash);
  if(['home','search','library'].includes(route.name))activeTab=route.name;
@@ -1231,6 +1281,7 @@ function render(keepScroll){
   case 'album':v=collection('album',route.id);break;case 'playlist':v=collection('playlist',route.id);break;case 'liked':v=collection('liked');break;
   case 'artist':v=vArtist(route.id);break;
   case 'lang':v=vLang(route.id);break;
+  case 'spi':v=vSpColl('import',route.id);break;
   case 'spp':v=vSpColl('playlist',route.id);break;case 'spa':v=vSpColl('album',route.id);break;case 'spl':v=vSpColl('liked');break;default:v=vHome()}
  const y=keepScroll?scrollY:(scrollMem[location.hash]||0);
  $('#view').innerHTML=v.body;document.title=(v.title==='Home'?'':v.title+' — ')+'Duaatify';
@@ -1262,7 +1313,9 @@ document.addEventListener('click',e=>{
   else if(a==='savealbum'){const on=toggleIn(S.savedAlbums,act.dataset.id);save();toast(on?'Saved to Library':'Removed from Library');render(true)}
   else if(a==='saveplaylist'){const on=toggleIn(S.savedPlaylists,act.dataset.id);save();toast(on?'Saved to Library':'Removed from Library');render(true)}
   else if(a==='follow'){const on=toggleIn(S.followed,act.dataset.id);save();toast(on?'Following '+A[act.dataset.id].name:'Unfollowed');render(true)}
-  else if(a==='newpl')playlistForm(null);
+  else if(a==='newpl')openSheet(`<div class="grp">${opt('newplain','New Playlist',I.plus)}${opt('impam','Import from Apple Music',I.addq)}</div>${cancel()}`);
+  else if(a==='impam')impSheet();
+  else if(a==='impdel'){const id=act.dataset.id;openSheet(`<div class="grp"><div class="sh-head"><div class="rt"><div class="t1">Delete this imported playlist?</div><div class="t2" style="white-space:normal">It only removes it from Duaatify. Your Spotify and Apple Music stay the same.</div></div></div>${opt('impdelyes','Delete Playlist',I.trash,'danger',`data-id="${id}"`)}</div>${cancel()}`)}
   else if(a==='findsongs'){go('#/search')}
   else if(a==='gohome')go('#/home');
   else if(a==='splogin')spLogin();
