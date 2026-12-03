@@ -1186,10 +1186,11 @@ function spRenderQueue(q){const t=spCur();if(!t){q.innerHTML='';return}const nx=
 
 /* ---------- language sections (from the user's Spotify) ---------- */
 /* What counts as "not new film/pop music" in language sections (still findable in Search). */
-const SKIP_RX=/ayy?app?a|ayy?app?an|ayappa|swamiye|saranam|sharanam|shranam|sabarimala|devotional|bhajans?|bhakti|bhakthi|bhakthi|keerthan|kirtan|aart[hi]i?|chalisa|mantra|stotra|stothra|suprabhat|slokas?|namavali|mahabali|onam special|carols?|christmas|church|worship|jesus|christian|\bgod\b|allah|islamic|mappila|\bmadh\b|nabidin|murugan|ganesh|ganapath|guruvayur|venkatesw|balaji|hanuman|sai baba|amman songs|temple|prayer|dialogues?|karaoke|instrumental|ringtone|lullab|lo-?fi|slowed|reverb|\b8d\b|mashup|jukebox|best of|\bhits\b|top \d+|night drive|heartbreak|non-?stop|collection|vol\.? ?\d|\bspecial\b/i;
+const SKIP_RX=/ayy?app?a|ayy?app?an|ayappa|swamiye|saranam|sharanam|shranam|sabarimala|devotional|bhajans?|bhakti|bhakthi|bhakthi|keerthan|kirtan|aart[hi]i?|chalisa|mantra|stotra|stothra|suprabhat|slokas?|namavali|mahabali|onam special|carols?|christmas|church|worship|jesus|christian|\bgod\b|allah|islamic|mappila|\bmadh\b|nabidin|murugan|ganesh|ganapath|guruvayur|venkatesw|balaji|hanuman|sai baba|amman songs|temple|prayer|dialogues?|karaoke|instrumental|ringtone|lullab|lo-?fi|slowed|reverb|\b8d\b|mashup|jukebox|best of|\bhits\b|top \d+|night drive|heartbreak|non-?stop|collection|vol\.? ?\d|\bspecial\b|various artists|\bpopular\b|latest .{0,20}songs|\bnew .{0,12}songs \d{4}|evergreen|old is gold/i;
 const skipName=n=>SKIP_RX.test(String(n||''));
-function filmOf(n){n=String(n||'');let m=n.match(/from\s+(?:the\s+)?(?:movie\s+|film\s+)?["“”']([^"“”']{2,60})["“”']/i);if(m)return m[1].trim();
- m=n.match(/^(.{2,60}?)\s*[\(\[\-–:]\s*(?:original\s+)?(?:motion\s+picture\s+)?(?:soundtrack|ost|movie songs?|film songs?)\b/i);if(m)return m[1].replace(/[\(\[]$/,'').trim();return null}
+function filmOf(n){n=String(n||'');let m=n.match(/from\s+(?:the\s+)?(?:movie\s+|film\s+)?["“”']([^"“”']{2,60})["“”']/i);if(m)return filmClean(m[1]);
+ m=n.match(/^(.{2,60}?)\s*[\(\[\-–:]\s*(?:original\s+)?(?:motion\s+picture\s+)?(?:soundtrack|ost|movie songs?|film songs?)\b/i);if(m)return filmClean(m[1]);return null}
+const filmClean=f=>String(f).replace(/[\(\[]$/,'').replace(/\s*[-–(\[]\s*(malayalam|tamil|telugu|kannada|hindi)\s*[)\]]?\s*$/i,'').trim();
 
 const LANGS={
  malayalam:{name:'Malayalam',native:'മലയാളം',kw:'malayalam',genres:['malayalam pop','malayalam indie','mollywood']},
@@ -1222,8 +1223,9 @@ async function spLang(k){
  const byDate=(a,b)=>String(b.release_date||'').localeCompare(String(a.release_date||''));
  const clean=[...albums.values()].filter(a=>!skipName(a.name)&&!(a.artists||[]).some(x=>skipName(x.name)));
  clean.forEach(a=>{a._film=filmByAlbum[a.id]||filmOf(a.name)});
- const films=k==='international'?[]:clean.filter(a=>a._film).sort(byDate).slice(0,24);
- const al=clean.filter(a=>!a._film||k==='international').sort(byDate).slice(0,24);
+ const seenN=new Set();const dedupe=arr=>arr.filter(a=>{const key=(a.name||'').toLowerCase().trim();if(seenN.has(key))return false;seenN.add(key);return true});
+ const films=k==='international'?[]:dedupe(clean.filter(a=>a._film).sort(byDate)).slice(0,24);
+ const al=dedupe(clean.filter(a=>!a._film||k==='international').sort(byDate)).slice(0,24);
  let tr=[...tracks.values()].filter(t=>!skipName(t.name)&&!skipName(t.album&&t.album.name));
  if(tr.some(t=>typeof t.popularity==='number'))tr.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
  tr=tr.slice(0,40);
