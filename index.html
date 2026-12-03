@@ -1402,7 +1402,8 @@ async function spForYou(){
   per.push(fresh);
  }
  const mix=[],ids=new Set(),max=Math.max(0,...per.map(l=>l.length));
- for(let i=0;i<max;i++)for(const l of per){const t=l[i];if(t&&!ids.has(t.id)){ids.add(t.id);mix.push(t)}}
+ const nk=t=>(t.name||'').toLowerCase().replace(/\s*[\(\[-].*$/,'').trim()+'|'+((t.artists||[])[0]||{}).name;
+ for(let i=0;i<max;i++)for(const l of per){const t=l[i];if(t&&!ids.has(t.id)&&!ids.has(nk(t))){ids.add(t.id);ids.add(nk(t));mix.push(t)}}
  const newFrom=[...albums.values()].sort((a,b)=>String(b.release_date||'').localeCompare(String(a.release_date||''))).slice(0,16);
  const res={mix:mix.slice(0,40),top,newFrom,needScope,at:Date.now()};spCache.foryou=res;spCtx['sp:foryou']={name:'Your Daily Mix',uri:null,tracks:res.mix};return res;
 }
