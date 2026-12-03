@@ -284,6 +284,9 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .spcard{display:flex;align-items:center;gap:var(--sp4);margin:0 var(--sp5) var(--sp2);padding:var(--sp4);border-radius:var(--r-l);background:linear-gradient(135deg,rgba(30,215,96,.22),rgba(30,215,96,.06));border:.5px solid rgba(30,215,96,.35)}
 .spcard .rt .t1{font-weight:700;white-space:normal}.spcard .rt .t2{white-space:normal}
 .spbtn{flex:none;min-height:40px;padding:0 var(--sp4);border-radius:var(--r-pill);background:#1ed760;color:#000;font-weight:700;font-size:var(--fs-s)}
+.dlrow{display:flex;justify-content:center;padding:0 var(--sp5) var(--sp2)}
+.dlbtn{display:inline-flex;align-items:center;gap:var(--sp2);min-height:40px;padding:0 var(--sp4);border-radius:var(--r-pill);background:var(--fill);color:var(--label);font-weight:600;font-size:var(--fs-s)}
+.dlbtn svg{width:18px;height:18px;color:var(--accent)}
 .spnote{color:var(--label2);font-size:var(--fs-s);padding:0 var(--sp5) var(--sp3)}
 .spnote button{color:var(--accent);font-weight:600;font-size:var(--fs-s);padding:var(--sp2) 0}
 .src{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--fill);border-radius:var(--r-s);padding:2px;margin:0 var(--sp5) var(--sp3)}
@@ -390,6 +393,7 @@ const I={
  down:P_('<path d="M5.3 8.8a1 1 0 0 1 1.4 0L12 14l5.3-5.2a1 1 0 1 1 1.4 1.4l-6 6a1 1 0 0 1-1.4 0l-6-6a1 1 0 0 1 0-1.4Z"/>'),
  back:P_('<path d="M15.2 4.3a1 1 0 0 1 0 1.4L8.9 12l6.3 6.3a1 1 0 0 1-1.4 1.4l-7-7a1 1 0 0 1 0-1.4l7-7a1 1 0 0 1 1.4 0Z"/>'),
  plus:P_('<path d="M12 4a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2h-6v6a1 1 0 1 1-2 0v-6H5a1 1 0 1 1 0-2h6V5a1 1 0 0 1 1-1Z"/>'),
+ dl:P_('<path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1ZM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2Z"/>'),
  grip:P_('<path d="M4 8h16a1 1 0 1 1 0 2H4a1 1 0 0 1 0-2Zm0 6h16a1 1 0 1 1 0 2H4a1 1 0 0 1 0-2Z"/>'),
  close:P_('<path d="M6.3 6.3a1 1 0 0 1 1.4 0L12 10.6l4.3-4.3a1 1 0 1 1 1.4 1.4L13.4 12l4.3 4.3a1 1 0 0 1-1.4 1.4L12 13.4l-4.3 4.3a1 1 0 0 1-1.4-1.4l4.3-4.3-4.3-4.3a1 1 0 0 1 0-1.4Z"/>'),
  grid:P_('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
@@ -848,6 +852,8 @@ sheet.addEventListener('click',e=>{
  else if(a==='spunlike'){closeSheet();spSetLike(spSheetT.id,false)}
  else if(a==='spalbum'){closeSheet();closeNP();go('#/spa/'+spSheetT.album.id)}
  else if(a==='splogout'){closeSheet();spLogout()}
+ else if(a==='spopen'){const u=b.dataset.url;closeSheet();setTimeout(()=>{location.href=u},120)}
+ else if(a==='spreconnect'){closeSheet();spLogout(true);setTimeout(spLogin,150)}
  else if(a==='newplain'){playlistForm(null)}
  else if(a==='impam'){impSheet()}
  else if(a==='impdelyes'){S.spImports=(S.spImports||[]).filter(x=>x.id!==b.dataset.id);save();closeSheet();toast('Imported playlist deleted');go('#/library')}
@@ -995,7 +1001,7 @@ function notFound(){return {title:'Not found',back:true,body:empty(I.search,'Thi
 /* ---------- Spotify (user's own Premium account) ---------- */
 const SP_CLIENT='43276fa5211a4bdfa8f774868f94dd9a';
 const SP_REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
-const SP_SCOPES='streaming user-read-email user-read-private user-library-read user-library-modify playlist-read-private playlist-read-collaborative user-read-playback-state user-modify-playback-state';
+const SP_SCOPES='streaming user-read-email user-read-private user-library-read user-library-modify playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-read-playback-state user-modify-playback-state';
 const SP={remote:null,token:null,refresh:null,exp:0,me:null,device:null,player:null,state:null,stamp:0,lastId:null,ctxName:'',liked:{},sdk:false};
 const spCtx={},spCache={};let spSheetT=null,spSearchSeq=0;
 try{const t=JSON.parse(localStorage.getItem('sp.tok')||'null');if(t){SP.token=t.a;SP.refresh=t.r;SP.exp=t.e}}catch(e){}
@@ -1113,7 +1119,7 @@ function vSpColl(kind,id){
   return {title:'Loading',back:true,body:`<div class="empty"><span class="spin" style="display:inline-block"></span><p style="margin-top:12px">Loading from Spotify…</p></div>`}}
  const mins=Math.round(c.tracks.reduce((s,t)=>s+(t.duration_ms||0),0)/60000);
  return {title:c.name,back:true,right:kind==='import'?`<button class="ib" data-act="impdel" data-id="${esc(id)}" aria-label="Delete imported playlist">${I.trash}</button>`:'',body:`<div class="hero">${kind==='liked'?cover('liked'):spCover(c.img,'cv')}<h1>${esc(c.name)}</h1><div class="by">${esc(c.by)}</div><div class="meta">${esc(c.meta)}</div>${c.desc?`<div class="desc">${esc(c.desc)}</div>`:''}</div>
- ${c.tracks.length?`<div class="btns"><button class="btn solid" data-act="spplay" data-key="${esc(key)}">${I.play}Play</button><button class="btn" data-act="spshuf" data-key="${esc(key)}">${I.shuffle}Shuffle</button></div><div class="list">${c.tracks.map((t,i)=>sprow(t,key,i)).join('')}</div><div class="foot">${c.tracks.length} song${c.tracks.length===1?'':'s'}, ${mins} minutes · from Spotify</div>${c.miss&&c.miss.length?`<p class="spnote">Not found on Spotify (${c.miss.length}): ${esc(c.miss.slice(0,30).join(' · '))}${c.miss.length>30?' …':''}</p>`:''}`:empty(I.note,'Nothing here yet','This list has no playable songs.','','')}`};
+ ${c.tracks.length?`<div class="btns"><button class="btn solid" data-act="spplay" data-key="${esc(key)}">${I.play}Play</button><button class="btn" data-act="spshuf" data-key="${esc(key)}">${I.shuffle}Shuffle</button></div>${spDlRow(kind,id)}<div class="list">${c.tracks.map((t,i)=>sprow(t,key,i)).join('')}</div><div class="foot">${c.tracks.length} song${c.tracks.length===1?'':'s'}, ${mins} minutes · from Spotify</div>${c.miss&&c.miss.length?`<p class="spnote">Not found on Spotify (${c.miss.length}): ${esc(c.miss.slice(0,30).join(' · '))}${c.miss.length>30?' …':''}</p>`:''}`:empty(I.note,'Nothing here yet','This list has no playable songs.','','')}`};
 }
 function spSearchHTML(){
  if(!searchQ.trim())return `<p class="spnote">Search all of Spotify — songs, albums and playlists.</p>`;
@@ -1308,6 +1314,33 @@ sheet.addEventListener('click',async e=>{
  }catch(err){toast(spErr(err))}
 });
 
+/* ---------- downloads: handed to the Spotify app (only it may store Spotify songs offline) ---------- */
+function spDlRow(kind,id){
+ if(kind==='import'){const im=(S.spImports||[]).find(x=>x.id===id);if(!im)return '';
+  return im.spotifyId?`<div class="dlrow"><button class="dlbtn" data-act="spdl" data-url="https://open.spotify.com/playlist/${esc(im.spotifyId)}">${I.dl}Download all in Spotify</button></div><p class="spnote" style="text-align:center">Saved to your Spotify as “${esc(im.name)}”.</p>`
+   :`<div class="dlrow"><button class="dlbtn" data-act="spsaveimp" data-id="${esc(id)}">${I.dl}Save to Spotify to download</button></div>`}
+ const url=kind==='liked'?'https://open.spotify.com/collection/tracks':`https://open.spotify.com/${kind}/${encodeURIComponent(id)}`;
+ return `<div class="dlrow"><button class="dlbtn" data-act="spdl" data-url="${esc(url)}">${I.dl}Download all in Spotify</button></div>`;
+}
+function spDlInfo(url){
+ openSheet(`<div class="grp"><div class="form"><h3>Download for offline</h3><p class="hint">Spotify only lets its own app keep songs offline. Duaatify will open this list in the Spotify app. Tap the <b>download arrow</b> there and every song saves to your phone with your Premium.</p><div class="row2"><button type="button" class="btn" data-sa="cancel">Cancel</button><button type="button" class="btn solid" data-sa="spopen" data-url="${esc(url)}">Open in Spotify</button></div></div></div>`);
+}
+async function spSaveImport(id,btn){
+ const im=(S.spImports||[]).find(x=>x.id===id);if(!im)return;
+ if(btn){btn.disabled=true;btn.textContent='Saving to Spotify…'}
+ try{
+  const pl=await api('/me/playlists',{method:'POST',body:JSON.stringify({name:im.name,public:false,description:'Imported from Apple Music with Duaatify'})});
+  const uris=im.tracks.map(t=>t.uri);
+  for(let i=0;i<uris.length;i+=100){const part=JSON.stringify({uris:uris.slice(i,i+100)});
+   try{await api('/playlists/'+pl.id+'/items',{method:'POST',body:part})}catch(e){if(e.status===404||e.status===405)await api('/playlists/'+pl.id+'/tracks',{method:'POST',body:part});else throw e}}
+  im.spotifyId=pl.id;save();spLoadMyPlaylists();toast('Saved to your Spotify');render(true);
+ }catch(e){
+  if(btn){btn.disabled=false;btn.innerHTML=I.dl+'Save to Spotify to download'}
+  if(e.status===403)openSheet(`<div class="grp"><div class="form"><h3>One more permission</h3><p class="hint">To save playlists, Duaatify needs a new Spotify permission. Disconnect and connect Spotify again, then tap Save once more.</p><div class="row2"><button type="button" class="btn" data-sa="cancel">Later</button><button type="button" class="btn solid" data-sa="spreconnect">Reconnect</button></div></div></div>`);
+  else toast(spErr(e));
+ }
+}
+
 /* ---------- router ---------- */
 let route={name:'home',id:null};const tabRoute={home:'#/home',search:'#/search',library:'#/library'};let activeTab='home';const scrollMem={};const hstack=[];
 function parse(h){const p=(h||'').replace(/^#\/?/,'').split('/');return{name:p[0]||'home',id:p[1]?decodeURIComponent(p[1]):null}}
@@ -1359,6 +1392,8 @@ document.addEventListener('click',e=>{
   else if(a==='findsongs'){go('#/search')}
   else if(a==='gohome')go('#/home');
   else if(a==='splogin')spLogin();
+  else if(a==='spdl')spDlInfo(act.dataset.url);
+  else if(a==='spsaveimp')spSaveImport(act.dataset.id,act);
   else if(a==='langretry'){delete spCache['lang:'+route.id];render(true)}
   else if(a==='spacct')openSheet(`<div class="grp"><div class="sh-head"><div class="rt"><div class="t1">Spotify</div><div class="t2">Connected as ${esc(SP.me?SP.me.display_name||SP.me.id:'you')}</div></div></div>${opt('splogout','Disconnect Spotify','','danger')}</div>${cancel()}`);
   else if(a==='spplay')spPlay(act.dataset.key,0);

@@ -63,6 +63,14 @@ public class MainActivity extends Activity {
                 // Spotify's login page may try to hand off to the Spotify app (intent:// or spotify:).
                 // That breaks the login, because the app never returns here, so stay on the web login.
                 if ("intent".equals(scheme) || "spotify".equals(scheme)) return true;
+                // Open-in-Spotify links go to the Spotify app (that is where downloads happen).
+                if ("https".equals(scheme) && "open.spotify.com".equals(host)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    } catch (Exception ignored) {
+                    }
+                    return true;
+                }
                 if ("https".equals(scheme) && host != null
                         && (host.equals("fathshamal-web.github.io") || host.equals("spotify.com") || host.endsWith(".spotify.com"))) {
                     return false;
