@@ -60,6 +60,9 @@ public class MainActivity extends Activity {
                 String scheme = u.getScheme();
                 String host = u.getHost();
                 if ("file".equals(scheme)) return false;
+                // Spotify's login page may try to hand off to the Spotify app (intent:// or spotify:).
+                // That breaks the login, because the app never returns here, so stay on the web login.
+                if ("intent".equals(scheme) || "spotify".equals(scheme)) return true;
                 if ("https".equals(scheme) && host != null
                         && (host.equals("fathshamal-web.github.io") || host.equals("spotify.com") || host.endsWith(".spotify.com"))) {
                     return false;
